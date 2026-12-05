@@ -1,7 +1,9 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { getData, setData } from "../utils/localStorageHelper";
+import WishlistButton from "../components/WishlistButton";
+import { setData } from "../utils/localStorageHelper";
+import { addProductToCart, createCartItem } from "../utils/productCart";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -20,6 +22,7 @@ const ProductDetail = () => {
         const found = res.data.find(p => p._id === id);
         setProduct(found);
         setSelectedImage(found?.image);
+        setSelectedSize(null);
       });
   }, [id]);
 
@@ -27,18 +30,11 @@ const ProductDetail = () => {
 
   // 🔥 ADD TO CART
   const addCart = () => {
-    const cart = getData("cart");
-
-    const item = {
-      id: product._id, // 🔥 FIX
-      title: product.title,
-      price: Number(product.price),
-      image: product.image,
-      selectedSize: selectedSize || null
-    };
-
-    setData("cart", [...cart, item]);
-    alert("Added to cart");
+    if (product.sizes?.length && !selectedSize) {
+      alert("Please select size");
+      return;
+    }
+    alert(addProductToCart(product, selectedSize) ? "Added to cart" : "You’ve reached the available quantity for this product.");
   };
 
   // 🔥 BUY NOW
@@ -48,36 +44,31 @@ const ProductDetail = () => {
       return;
     }
 
-    const item = {
-      id: product._id,
-      title: product.title,
-      price: Number(product.price),
-      image: product.image,
-      selectedSize: selectedSize || null
-    };
-
-    setData("cart", [item]);
+    setData("cart", [createCartItem(product, selectedSize)]);
     nav("/checkout");
   };
 
   return (
-    <div className="bg-gray-100 min-h-screen p-6 md:p-10">
-      <div className="bg-white p-6 rounded shadow grid md:grid-cols-2 gap-10">
+    <div className="min-h-screen bg-canvas p-3 sm:p-5 md:p-10">
+      <div className="grid min-w-0 gap-5 rounded bg-white p-4 shadow sm:p-6 md:grid-cols-2 md:gap-10">
 
         {/* LEFT IMAGE */}
-        <div className="flex justify-center">
+        <div className="flex min-w-0 justify-center">
           <img
             src={selectedImage}
             alt={product.title}
-            className="w-96 object-contain"
+            className="max-h-[65vh] w-full max-w-sm object-contain"
           />
         </div>
 
         {/* RIGHT DETAILS */}
-        <div>
-          <h1 className="text-2xl font-bold">{product.title}</h1>
+        <div className="min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="break-words text-xl font-bold sm:text-2xl">{product.title}</h1>
+            <WishlistButton key={product._id} product={product} />
+          </div>
 
-          <p className="text-gray-500 mt-2">
+          <p className="text-muted mt-2">
             ⭐ 3.8 | 11,000+ ratings
           </p>
 
@@ -86,6 +77,10 @@ const ProductDetail = () => {
           </p>
 
           {/* SIZE */}
+          <p className={product.stock > 0 ? "mt-1 text-sm text-success" : "mt-1 text-sm text-danger"}>
+            {product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}
+          </p>
+
           {product.sizes?.length > 0 && (
             <div className="mt-6">
               <h3 className="font-semibold mb-2">Select Size</h3>
@@ -94,10 +89,12 @@ const ProductDetail = () => {
                 {product.sizes.map((size, i) => (
                   <button
                     key={i}
+                    type="button"
+                    aria-pressed={selectedSize === size}
                     onClick={() => setSelectedSize(size)}
                     className={`px-4 py-2 border rounded-full ${
                       selectedSize === size
-                        ? "bg-pink-500 text-white"
+                        ? "bg-brand text-white"
                         : ""
                     }`}
                   >
@@ -109,17 +106,19 @@ const ProductDetail = () => {
           )}
 
           {/* BUTTONS */}
-          <div className="flex gap-4 mt-6">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:gap-4">
             <button
               onClick={addCart}
-              className="border border-pink-500 text-pink-500 px-6 py-2 rounded"
+              disabled={!Number.isInteger(product.stock) || product.stock < 1}
+              className="min-h-11 w-full rounded button-secondary px-6 py-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Add to Cart
             </button>
 
             <button
               onClick={buyNow}
-              className="bg-pink-600 text-white px-6 py-2 rounded"
+              disabled={!Number.isInteger(product.stock) || product.stock < 1}
+              className="min-h-11 w-full rounded button-primary px-6 py-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Buy Now
             </button>
@@ -130,7 +129,7 @@ const ProductDetail = () => {
             <h2 className="font-semibold text-lg mb-2">
               Product Description
             </h2>
-            <p className="text-gray-600">
+            <p className="break-words text-muted">
               {product.description || "No description available"}
             </p>
           </div>

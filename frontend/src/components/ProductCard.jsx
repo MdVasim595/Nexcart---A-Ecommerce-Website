@@ -1,57 +1,32 @@
-import { setData, getData } from "../utils/localStorageHelper";
 import { Link } from "react-router-dom";
+import WishlistButton from "./WishlistButton";
 
-const ProductCard = ({ item }) => {
-  const addCart = () => {
-    const cart = getData("cart");
-    cart.push(item);
-    setData("cart", cart);
-    alert("Added to cart");
-  };
+const price = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0 });
 
-  return (
-    <div className="bg-white rounded-xl shadow-md hover:shadow-xl transition duration-300 overflow-hidden group border border-gray-100">
-      
-      {/* Image Section */}
-      <Link to={`/product/${item._id}`} className="block relative">
-        <div className="w-full h-52 flex items-center justify-center bg-gray-100 rounded-t-xl">
-  <img
-    src={item.image}
-    alt={item.title}
-    className="max-h-full max-w-full object-contain"
-    loading="lazy"
-  />
-</div>
-
-        {/* Optional badge */}
-        <span className="absolute top-2 left-2 bg-red-500 text-white text-xs px-2 py-1 rounded">
-          New
-        </span>
-      </Link>
-
-      {/* Content */}
-      <div className="p-4">
-        <Link to={`/product/${item._id}`}>
-          <h2 className="font-semibold text-gray-800 text-sm line-clamp-2 hover:text-yellow-600 transition">
-            {item.title}
-          </h2>
-        </Link>
-
-        {/* Price */}
-        <p className="text-red-500 font-bold text-lg mt-1">
-          ₹{item.price}
-        </p>
-
-        {/* Button */}
-        <button
-          onClick={addCart}
-          className="mt-3 w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-2 rounded-lg transition duration-300"
-        >
-          Add to Cart
-        </button>
-      </div>
+const ProductCard = ({ item }) => (
+  <article className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition-shadow hover:shadow-md">
+    <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-canvas">
+      <img
+        src={item.image}
+        alt={item.title}
+        className="absolute inset-0 size-full object-cover"
+        loading="lazy"
+      />
+      <WishlistButton product={item} className="absolute top-2 right-2 z-10" />
     </div>
-  );
-};
+
+    <div className="flex min-w-0 flex-1 flex-col gap-1 bg-white p-2.5 sm:gap-1.5 sm:p-3">
+      <h2 className="line-clamp-2 break-words text-sm font-semibold leading-tight text-ink sm:text-base">{item.title}</h2>
+      <p className="text-sm font-bold leading-tight text-brand sm:text-lg">{price.format(item.price)}</p>
+      {item.description && <p className="line-clamp-1 break-words text-xs leading-tight text-muted sm:line-clamp-2 sm:text-sm">{item.description}</p>}
+      <Link
+        to={`/product/${item._id}`}
+        className="button-primary mt-auto block shrink-0 rounded-lg px-2 py-2 text-center text-sm font-semibold after:absolute after:inset-0 after:content-['']"
+      >
+        Buy Now
+      </Link>
+    </div>
+  </article>
+);
 
 export default ProductCard;

@@ -13,16 +13,16 @@ const Dashboard = () => {
   const [tab, setTab] = useState("summary");
 
   return (
-    <div className="flex min-h-screen bg-gray-100">
+    <div className="flex min-h-screen flex-col bg-canvas md:flex-row">
       <Sidebar setTab={setTab} />
 
-      <div className="flex-1 p-6">
+      <div className="min-w-0 flex-1 p-3 sm:p-5 md:p-6">
         {tab === "summary" && <SummaryCards />}
         {tab === "profile" && <Profile />}
         {tab === "orders" && <Orders />}
         {tab === "wishlist" && <Wishlist />}
         {tab === "address" && <Address />}
-        {tab === "resell" && <Resell />}
+        {tab === "resell" && <Resell onViewEarnings={() => setTab("earnings")} />}
         {tab === "earnings" && <Earnings />}
         {tab === "settings" && <Settings />}
       </div>

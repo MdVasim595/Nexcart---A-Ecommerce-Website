@@ -1,11 +1,13 @@
 import { useState } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { saveUserSession, useSessionUser } from "../utils/localStorageHelper";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 const Register = () => {
-  const nav = useNavigate();
+  const { state } = useLocation();
+  const user = useSessionUser();
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState(1);
@@ -32,31 +34,26 @@ const Register = () => {
   };
 
   const verifyOtp = async () => {
+    setLoading(true);
     try {
-      const res = await axios.post(
-  `${API_URL}/auth/verify-otp`,
-  { email, otp }
-);
-
-      console.log("SUCCESS:", res.data); // 👈 add this
-
-      localStorage.setItem("user", JSON.stringify(res.data.user));
-      localStorage.setItem("token", res.data.token);
-      window.location.reload();
-      nav("/");
+      const { data } = await axios.post(`${API_URL}/auth/verify-otp`, { email, otp: otp.trim() });
+      saveUserSession(data.user, data.token);
     } catch (err) {
-      console.log("ERROR:", err.response?.data || err.message); // 👈 add this
-      alert("Invalid OTP");
+      alert(err.response?.status === 400 ? "Invalid or expired OTP" : "Unable to sign in. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
+  if (user) return <Navigate to={state?.from ?? "/"} replace />;
+
   return (
-    <div className="min-h-screen bg-pink-50 flex items-center justify-center">
+    <div className="min-h-screen bg-canvas flex items-center justify-center">
 
       <div className="w-full max-w-sm bg-white rounded-xl shadow-lg overflow-hidden">
 
         {/* TOP BANNER */}
-        <div className="bg-gradient-to-r from-pink-500 to-pink-600 p-6 text-white">
+        <div className="bg-brand p-6 text-white">
           <h2 className="text-xl font-semibold">Great Quality</h2>
           <p className="text-sm">Lowest Prices</p>
         </div>
@@ -65,24 +62,24 @@ const Register = () => {
         <div className="p-6">
 
           <h2 className="text-lg font-semibold mb-4">
-            Sign Up to view your profile
+            Sign up or log in to view your profile
           </h2>
 
           {step === 1 && (
             <>
-              <label className="text-sm text-gray-500">Email</label>
+              <label className="text-sm text-muted">Email</label>
 
               <input
                 type="email"
                 placeholder="Enter your email"
-                className="w-full border-b-2 border-gray-300 focus:outline-none focus:border-pink-500 py-2 mb-6"
+                className="w-full border-b-2 border-control focus:outline-none focus:border-brand py-2 mb-6"
                 onChange={(e) => setEmail(e.target.value)}
               />
 
               <button
                 onClick={sendOtp}
                 disabled={loading}
-                className="w-full bg-pink-600 text-white py-2 rounded-lg font-semibold"
+                className="w-full button-primary py-2 rounded-lg font-semibold"
               >
                 {loading ? "Sending..." : "Continue"}
               </button>
@@ -91,26 +88,27 @@ const Register = () => {
 
           {step === 2 && (
             <>
-              <label className="text-sm text-gray-500">Enter OTP</label>
+              <label className="text-sm text-muted">Enter OTP</label>
 
               <input
                 type="text"
                 placeholder="Enter OTP"
-                className="w-full border-b-2 border-gray-300 focus:outline-none focus:border-pink-500 py-2 mb-6"
+                className="w-full border-b-2 border-control focus:outline-none focus:border-brand py-2 mb-6"
                 onChange={(e) => setOtp(e.target.value)}
               />
 
               <button
                 onClick={verifyOtp}
-                className="w-full bg-pink-600 text-white py-2 rounded-lg font-semibold"
+                disabled={loading}
+                className="w-full button-primary py-2 rounded-lg font-semibold"
               >
-                Verify OTP
+                {loading ? "Verifying..." : "Verify OTP"}
               </button>
             </>
           )}
 
           {/* TERMS */}
-          <p className="text-xs text-gray-400 mt-6 text-center">
+          <p className="text-xs text-muted mt-6 text-center">
             By continuing, you agree to Terms & Conditions and Privacy Policy
           </p>
 

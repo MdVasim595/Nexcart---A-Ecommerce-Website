@@ -11,9 +11,10 @@ async function priceItems(rawItems) {
   const requested = rawItems.map((item) => ({
     id: String(item?._id || item?.id || ""),
     selectedSize: typeof item?.selectedSize === "string" ? item.selectedSize.slice(0, 50) : null,
+    quantity: Number(item?.quantity || 1),
   }));
 
-  if (requested.some((item) => !mongoose.isValidObjectId(item.id))) {
+  if (requested.some((item) => !mongoose.isValidObjectId(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) {
     const error = new Error("Cart contains an invalid product");
     error.status = 400;
     throw error;
@@ -28,7 +29,23 @@ async function priceItems(rawItems) {
     throw error;
   }
 
-  const items = requested.map(({ id, selectedSize }) => {
+  const quantities = new Map();
+  requested.forEach(({ id, quantity }) => quantities.set(id, (quantities.get(id) || 0) + quantity));
+  if ([...quantities.values()].some((quantity) => quantity > 99)) {
+    const error = new Error("Maximum quantity per product is 99");
+    error.status = 400;
+    throw error;
+  }
+  for (const [id, quantity] of quantities) {
+    const product = byId.get(id);
+    if (!Number.isInteger(product.stock) || product.stock < quantity) {
+      const error = new Error(`${product.title} does not have enough stock`);
+      error.status = 409;
+      throw error;
+    }
+  }
+
+  const items = requested.map(({ id, selectedSize, quantity }) => {
     const product = byId.get(id);
     if (product.sizes?.length && (!selectedSize || !product.sizes.includes(selectedSize))) {
       const error = new Error(`Select a valid size for ${product.title}`);
@@ -41,10 +58,11 @@ async function priceItems(rawItems) {
       price: Number(product.price),
       image: product.image,
       selectedSize,
+      quantity,
     };
   });
 
-  const total = items.reduce((sum, item) => sum + item.price, 0);
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   if (!Number.isSafeInteger(Math.round(total * 100)) || total <= 0) {
     const error = new Error("Invalid cart total");
     error.status = 400;

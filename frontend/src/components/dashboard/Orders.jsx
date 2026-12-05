@@ -40,17 +40,17 @@ const Orders = () => {
                     : "Order Placed"}
                 </p>
 
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted">
                   {new Date(o.createdAt).toDateString()}
                 </p>
 
-                <p className="text-xs text-gray-600 mt-1">
+                <p className="text-xs text-muted mt-1">
                   Size: {item.selectedSize || "N/A"} • Qty:{" "}
                   {item.quantity || 1}
                 </p>
               </div>
 
-              <span className="text-gray-400">›</span>
+              <span className="text-muted">›</span>
             </div>
           ))
         )

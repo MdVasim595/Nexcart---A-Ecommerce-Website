@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const Razorpay = require("razorpay");
 const Order = require("../models/Order");
 const { priceItems, cleanCheckout } = require("../utils/orderPricing");
+const { reserveInventory, releaseInventory } = require("../utils/inventory");
 
 const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
 
@@ -19,12 +20,19 @@ exports.createOrder = async (req, res, next) => {
     const finalAmount = Number((total + checkout.margin).toFixed(2));
     const amount = Math.round(finalAmount * 100);
     const receipt = `nc_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-
-    const gatewayOrder = await razorpay.orders.create({ amount, currency: "INR", receipt });
-    const order = await Order.create({
-      user: { id: req.auth.sub, email: req.auth.email }, items, ...checkout,
-      payment: "Online", total, finalAmount, paymentStatus: "Pending", razorpayOrderId: gatewayOrder.id,
-    });
+    await reserveInventory(items);
+    let order;
+    let gatewayOrder;
+    try {
+      gatewayOrder = await razorpay.orders.create({ amount, currency: "INR", receipt });
+      order = await Order.create({
+        user: { id: req.auth.sub, email: req.auth.email }, items, ...checkout,
+        payment: "Online", total, finalAmount, paymentStatus: "Pending", inventoryReserved: true, razorpayOrderId: gatewayOrder.id,
+      });
+    } catch (error) {
+      await releaseInventory(items);
+      throw error;
+    }
 
     return res.status(201).json({
       key: process.env.RAZORPAY_KEY_ID,
@@ -53,6 +61,9 @@ exports.verifyPayment = async (req, res, next) => {
     if (order.paymentStatus === "Paid" && order.razorpayPaymentId === paymentId) {
       return res.json({ success: true, order });
     }
+    if (order.paymentStatus !== "Pending" || !order.inventoryReserved) {
+      return res.status(409).json({ success: false, message: "This order is no longer awaiting payment" });
+    }
     const duplicate = await Order.exists({ razorpayPaymentId: paymentId, _id: { $ne: order._id } });
     if (duplicate) return res.status(409).json({ success: false, message: "Payment is already linked to another order" });
 
@@ -68,11 +79,13 @@ exports.verifyPayment = async (req, res, next) => {
       return res.status(409).json({ success: false, message: `Payment is ${payment.status}, not captured` });
     }
 
-    order.paymentStatus = "Paid";
-    order.razorpayPaymentId = paymentId;
-    order.status = "Confirmed";
-    await order.save();
-    return res.json({ success: true, order });
+    const paidOrder = await Order.findOneAndUpdate(
+      { _id: order._id, "user.id": req.auth.sub, paymentStatus: "Pending", inventoryReserved: true, status: { $ne: "Cancelled" } },
+      { $set: { paymentStatus: "Paid", razorpayPaymentId: paymentId, status: "Confirmed", inventoryReserved: false } },
+      { new: true }
+    );
+    if (!paidOrder) return res.status(409).json({ success: false, message: "Order changed while confirming payment. Contact support with your payment ID." });
+    return res.json({ success: true, order: paidOrder });
   } catch (error) {
     return next(error);
   }
@@ -94,15 +107,12 @@ exports.paymentWebhook = async (req, res, next) => {
     }
     if (event.event === "payment.captured") {
       const duplicate = await Order.exists({ razorpayPaymentId: payment.id, _id: { $ne: order._id } });
-      if (!duplicate) {
-        order.paymentStatus = "Paid";
-        order.razorpayPaymentId = payment.id;
-        order.status = "Confirmed";
-        await order.save();
+      if (!duplicate && order.paymentStatus === "Pending" && order.inventoryReserved) {
+        await Order.findOneAndUpdate(
+          { _id: order._id, paymentStatus: "Pending", inventoryReserved: true, status: { $ne: "Cancelled" } },
+          { $set: { paymentStatus: "Paid", razorpayPaymentId: payment.id, status: "Confirmed", inventoryReserved: false } }
+        );
       }
-    } else if (event.event === "payment.failed" && order.paymentStatus !== "Paid") {
-      order.paymentStatus = "Failed";
-      await order.save();
     }
     return res.json({ received: true });
   } catch (error) {

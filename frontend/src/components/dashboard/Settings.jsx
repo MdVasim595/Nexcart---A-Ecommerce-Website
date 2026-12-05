@@ -1,25 +1,22 @@
 import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { api } from "../../utils/api";
+import { logoutUser } from "../../utils/localStorageHelper";
 
 const Settings = () => {
   const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
 
-  const logout = () => {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-    window.location.reload();
-  };
-
-  const deleteAccount = () => {
+  const deleteAccount = async () => {
     const confirmDelete = window.confirm("Are you sure you want to delete account?");
-
-    if (confirmDelete) {
-      // 🔥 future backend API call yaha hoga
-      localStorage.removeItem("user");
-      localStorage.removeItem("token");
-      alert("Account deleted (demo)");
-      nav("/");
-      window.location.reload();
-    }
+    if (!confirmDelete) return;
+    setBusy(true);
+    try {
+      await api.delete("/user/me");
+      logoutUser();
+      nav("/", { replace: true });
+    } catch (error) { alert(error.response?.data?.message || "Unable to delete account"); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -29,16 +26,17 @@ const Settings = () => {
 
       {/* Logout */}
       <button
-        onClick={logout}
-        className="w-full bg-red-500 text-white py-2 rounded mb-3"
+        onClick={logoutUser}
+        className="w-full button-secondary py-2 rounded mb-3"
       >
         Logout
       </button>
 
       {/* Delete Account */}
       <button
+        disabled={busy}
         onClick={deleteAccount}
-        className="w-full bg-black text-white py-2 rounded"
+        className="w-full button-danger py-2 rounded"
       >
         Delete Account
       </button>

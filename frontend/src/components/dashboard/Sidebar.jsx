@@ -1,16 +1,12 @@
 const Sidebar = ({ setTab }) => {
   return (
-    <div className="w-64 bg-black text-white p-4">
-      <h2 className="text-xl font-bold mb-6">Dashboard</h2>
-
-      <p onClick={() => setTab("summary")}>Overview</p>
-      <p onClick={() => setTab("profile")}>Profile</p>
-      <p onClick={() => setTab("orders")}>Orders</p>
-      <p onClick={() => setTab("wishlist")}>Wishlist</p>
-      <p onClick={() => setTab("address")}>Address</p>
-      <p onClick={() => setTab("resell")}>Resell</p>
-      <p onClick={() => setTab("earnings")}>Earnings</p>
-      <p onClick={() => setTab("settings")}>Settings</p>
+    <div className="w-full shrink-0 bg-ink p-3 text-white sm:p-4 md:w-64">
+      <h2 className="mb-3 text-xl font-bold md:mb-6">Dashboard</h2>
+      <nav className="flex gap-2 overflow-x-auto whitespace-nowrap md:flex-col md:gap-0 md:overflow-visible">
+      {[["summary", "Overview"], ["profile", "Profile"], ["orders", "Orders"], ["wishlist", "Wishlist"], ["address", "Address"], ["resell", "Resell"], ["earnings", "Earnings"], ["settings", "Settings"]].map(([key, label]) => (
+        <button key={key} type="button" onClick={() => setTab(key)} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:w-full md:px-2">{label}</button>
+      ))}
+      </nav>
     </div>
   );
 };

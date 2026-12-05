@@ -1,241 +1,86 @@
 import { useEffect, useState } from "react";
 import { api } from "../../utils/api";
 
+const emptyPayout = { accountName: "", bankName: "", accountNumber: "", ifsc: "", upi: "" };
+
 const Earnings = () => {
-  const [form, setForm] = useState({
-    accountName: "",
-    bankName: "",
-    accountNumber: "",
-    ifsc: "",
-    upi: "",
-  });
-
-  const [wallet, setWallet] = useState({
-    balance: 0,
-    total: 0,
-    pending: 0,
-    withdrawn: 0,
-  });
-
+  const [wallet, setWallet] = useState({ total: 0, pending: 0, withdrawn: 0, reserved: 0, balance: 0, requests: [] });
+  const [form, setForm] = useState(emptyPayout);
   const [amount, setAmount] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const withdrawalAmount = Number(amount);
+  const maximumWithdrawal = Math.min(wallet.balance, 1000000);
+  const validAmount = withdrawalAmount >= 1 && withdrawalAmount <= maximumWithdrawal
+    && withdrawalAmount === Number(withdrawalAmount.toFixed(2));
 
-  const [history] = useState([
-    { amount: 500, status: "Paid" },
-    { amount: 300, status: "Pending" },
-  ]);
-
-  async function loadData() {
+  const load = async () => {
     try {
-      // Orders fetch
-      const orderRes = await api.get("/order/mine");
-
-      const resellOrders = orderRes.data.filter((o) => o.resell);
-
-      let total = 0;
-      let pending = 0;
-
-      resellOrders.forEach((o) => {
-        const profit = Number(o.margin || 0);
-
-        total += profit;
-
-        if (o.status !== "Delivered") {
-          pending += profit;
-        }
-      });
-
-      const withdrawn = 0;
-      const balance = total - pending - withdrawn;
-
-      setWallet({
-        total,
-        pending,
-        withdrawn,
-        balance,
-      });
-
-      // User payout details fetch
-      const userRes = await api.get("/user/me");
-
-      if (userRes.data.payout) {
-        setForm(userRes.data.payout);
-      }
-
-    } catch (err) {
-      console.log(err);
-    }
-  }
-
-  useEffect(() => {
-    // Data is fetched asynchronously; state changes only after network responses resolve.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadData();
-  }, []);
-
-  const saveDetails = async () => {
-    try {
-      await api.put("/user/payout", {
-        payout: form,
-      });
-
-      alert("Payout details saved ✅");
-    } catch {
-      alert("Failed to save details");
-    }
+      const { data } = await api.get("/user/earnings");
+      setWallet(data);
+      setForm({ ...emptyPayout, ...data.payout });
+      setError("");
+    } catch (err) { setError(err.response?.data?.message || "Unable to load earnings"); }
+    finally { setLoading(false); }
   };
 
-  const requestWithdraw = () => {
-    if (!amount) return alert("Enter amount");
+  useEffect(() => { load(); }, []);
 
-    alert(`Withdraw request ₹${amount} submitted`);
-    setAmount("");
+  const savePayout = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const { data } = await api.put("/user/payout", { payout: form });
+      if (!data?.payout) throw new Error("The server did not confirm the saved payout details.");
+      setForm({ ...emptyPayout, ...data.payout });
+      setMessage("Payout details saved.");
+    }
+    catch (err) { setError(err.response?.data?.message || "Unable to confirm that payout details were saved"); }
+    finally { setBusy(false); }
   };
 
-  return (
-    <div className="p-4 md:p-6 bg-gray-100 min-h-screen">
+  const requestPayout = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await api.post("/user/payout-requests", { amount: withdrawalAmount });
+      setAmount(""); setMessage("Withdrawal request submitted for admin review."); await load();
+    } catch (err) { setError(err.response?.data?.message || "Unable to submit request"); }
+    finally { setBusy(false); }
+  };
 
-      <h1 className="text-2xl font-bold mb-6">
-        💰 Earnings Wallet
-      </h1>
-
-      {/* TOP CARDS */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-
-        <div className="bg-white p-4 rounded-xl shadow">
-          <p className="text-sm text-gray-500">Wallet Balance</p>
-          <h2 className="text-xl font-bold text-green-600">
-            ₹{wallet.balance}
-          </h2>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl shadow">
-          <p className="text-sm text-gray-500">Total Earnings</p>
-          <h2 className="text-xl font-bold">
-            ₹{wallet.total}
-          </h2>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl shadow">
-          <p className="text-sm text-gray-500">Pending</p>
-          <h2 className="text-xl font-bold text-yellow-600">
-            ₹{wallet.pending}
-          </h2>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl shadow">
-          <p className="text-sm text-gray-500">Withdrawn</p>
-          <h2 className="text-xl font-bold text-pink-600">
-            ₹{wallet.withdrawn}
-          </h2>
-        </div>
-
-      </div>
-
-      {/* PAYOUT DETAILS */}
-      <div className="bg-white p-4 rounded-xl shadow mb-6">
-        <h2 className="font-semibold mb-4">
-          🏦 Payout Details
-        </h2>
-
-        <div className="grid md:grid-cols-2 gap-3">
-
-          <input
-            value={form.accountName}
-            placeholder="Account Holder Name"
-            className="border p-2 rounded"
-            onChange={(e) =>
-              setForm({ ...form, accountName: e.target.value })
-            }
-          />
-
-          <input
-            value={form.bankName}
-            placeholder="Bank Name"
-            className="border p-2 rounded"
-            onChange={(e) =>
-              setForm({ ...form, bankName: e.target.value })
-            }
-          />
-
-          <input
-            value={form.accountNumber}
-            placeholder="Account Number"
-            className="border p-2 rounded"
-            onChange={(e) =>
-              setForm({ ...form, accountNumber: e.target.value })
-            }
-          />
-
-          <input
-            value={form.ifsc}
-            placeholder="IFSC Code"
-            className="border p-2 rounded"
-            onChange={(e) =>
-              setForm({ ...form, ifsc: e.target.value })
-            }
-          />
-
-          <input
-            value={form.upi}
-            placeholder="UPI ID"
-            className="border p-2 rounded md:col-span-2"
-            onChange={(e) =>
-              setForm({ ...form, upi: e.target.value })
-            }
-          />
-
-        </div>
-
-        <button
-          onClick={saveDetails}
-          className="bg-pink-600 text-white px-5 py-2 rounded mt-4"
-        >
-          Save Details
-        </button>
-      </div>
-
-      {/* WITHDRAW */}
-      <div className="bg-white p-4 rounded-xl shadow mb-6">
-        <h2 className="font-semibold mb-4">
-          💸 Withdraw Earnings
-        </h2>
-
-        <div className="flex gap-3">
-          <input
-            value={amount}
-            placeholder="Enter amount"
-            className="border p-2 rounded flex-1"
-            onChange={(e) => setAmount(e.target.value)}
-          />
-
-          <button
-            onClick={requestWithdraw}
-            className="bg-green-600 text-white px-4 rounded"
-          >
-            Request
-          </button>
-        </div>
-      </div>
-
-      {/* HISTORY */}
-      <div className="bg-white p-4 rounded-xl shadow">
-        <h2 className="font-semibold mb-4">
-          📄 Withdraw History
-        </h2>
-
-        {history.map((h, i) => (
-          <div
-            key={i}
-            className="flex justify-between border-b py-2"
-          >
-            <span>₹{h.amount}</span>
-            <span>{h.status}</span>
-          </div>
-        ))}
-      </div>
-
+  if (loading) return <p>Loading earnings…</p>;
+  return <section className="space-y-5">
+    <h1 className="text-2xl font-bold">Earnings and payouts</h1>
+    {error && <p role="alert" className="rounded bg-danger-soft p-3 text-danger">{error}</p>}
+    {message && <p role="status" className="rounded bg-success-soft p-3 text-success">{message}</p>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+      {[["Available", wallet.balance], ["Earned on delivered orders", wallet.total], ["Awaiting delivery or payment", wallet.pending], ["Withdrawal under review", wallet.reserved], ["Paid out", wallet.withdrawn]].map(([label, value]) => <div key={label} className="rounded bg-white p-4 shadow"><p className="text-sm text-muted">{label}</p><p className="mt-1 text-xl font-bold">₹{Number(value || 0).toFixed(2)}</p></div>)}
     </div>
-  );
+    <div className="rounded bg-white p-5 shadow">
+      <h2 className="mb-3 font-semibold">Payout details</h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        <input value={form.accountName || ""} placeholder="Account holder name" className="rounded border p-2" onChange={(e) => setForm({ ...form, accountName: e.target.value })} />
+        <input value={form.bankName || ""} placeholder="Bank name" className="rounded border p-2" onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
+        <input value={form.accountNumber || ""} placeholder="Account number" className="rounded border p-2" onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+        <input value={form.ifsc || ""} placeholder="IFSC" className="rounded border p-2" onChange={(e) => setForm({ ...form, ifsc: e.target.value })} />
+        <input value={form.upi || ""} placeholder="UPI ID (optional if bank details are complete)" className="rounded border p-2 md:col-span-2" onChange={(e) => setForm({ ...form, upi: e.target.value })} />
+      </div>
+      <button disabled={busy} type="button" onClick={savePayout} className="mt-3 rounded button-primary px-4 py-2 disabled:opacity-50">Save payout details</button>
+    </div>
+    <div className="rounded bg-white p-5 shadow">
+      <h2 className="mb-3 font-semibold">Request a withdrawal</h2>
+      <p className="mb-3 text-sm text-muted">Only paid reseller commissions from delivered orders are available. Payouts are reviewed by the store admin.</p>
+      <div className="flex gap-2"><input type="number" min="1" max={maximumWithdrawal} step="0.01" value={amount} aria-label="Withdrawal amount" placeholder={`Amount (available ₹${Number(wallet.balance || 0).toFixed(2)})`} className="min-w-0 flex-1 rounded border p-2" onChange={(e) => setAmount(e.target.value)} /><button disabled={busy || !validAmount} type="button" onClick={requestPayout} className="rounded button-primary px-4 py-2 disabled:opacity-50">Submit</button></div>
+      {amount && !validAmount && <p className="mt-2 text-sm text-danger">
+        {maximumWithdrawal < 1 ? "Your available balance is below the ₹1 minimum." : `Enter ₹1 to ₹${maximumWithdrawal.toFixed(2)}, with up to two decimal places.`}
+      </p>}
+    </div>
+    <div className="rounded bg-white p-5 shadow">
+      <h2 className="mb-3 font-semibold">Withdrawal history</h2>
+      {!wallet.requests?.length ? <p className="text-muted">No withdrawal requests yet.</p> : wallet.requests.map((request) => <div key={request._id} className="flex justify-between border-b py-2"><span>₹{Number(request.amount).toFixed(2)} · {new Date(request.createdAt).toLocaleDateString()}</span><span>{request.status}</span></div>)}
+    </div>
+  </section>;
 };
 
 export default Earnings;

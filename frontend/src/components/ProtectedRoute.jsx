@@ -1,12 +1,12 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { useSessionUser } from "../utils/localStorageHelper";
 
 const ProtectedRoute = ({ children }) => {
-  const user = JSON.parse(localStorage.getItem("user"));
-
-  const token = localStorage.getItem("token");
-
-  if (!user || !token) {
-    return <Navigate to="/register" />;
+  const location = useLocation();
+  const user = useSessionUser();
+  if (!user) {
+    const from = { pathname: location.pathname, search: location.search, hash: location.hash };
+    return <Navigate to="/register" replace state={{ from }} />;
   }
 
   return children;

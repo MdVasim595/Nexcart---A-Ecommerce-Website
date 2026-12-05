@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import ProductCard from "../components/ProductCard";
+import ProductGrid from "../components/ProductGrid";
 import { useLocation } from "react-router-dom";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -51,16 +51,16 @@ const Shop = () => {
   const categories = ["All", ...new Set(allProducts.map((p) => p.category))];
 
   return (
-    <div className="p-6">
+    <div className="mx-auto max-w-[29rem] p-3 sm:max-w-[47.75rem] sm:p-5 md:p-6 lg:max-w-[115rem] lg:px-8">
 
       {/* Category buttons */}
-      <div className="flex gap-3 mb-4 flex-wrap">
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:gap-3 sm:overflow-visible">
         {categories.map((c, i) => (
           <button
             key={i}
             onClick={() => setCategory(c)}
-            className={`px-3 py-1 rounded ${
-              category === c ? "bg-yellow-400" : "bg-gray-200"
+            className={`shrink-0 rounded px-3 py-2 ${
+              category === c ? "bg-brand text-white" : "bg-subtle text-ink hover:bg-brand-soft hover:text-brand"
             }`}
           >
             {c}
@@ -69,15 +69,7 @@ const Shop = () => {
       </div>
 
       {/* Products */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {products.length ? (
-          products.map((p) => (
-            <ProductCard key={p._id} item={p} /> // 🔥 FIX (_id)
-          ))
-        ) : (
-          <p>No products found</p>
-        )}
-      </div>
+      {products.length ? <ProductGrid products={products} /> : <p>No products found</p>}
 
     </div>
   );

@@ -18,11 +18,11 @@ const AdminLogin = () => {
     } finally { setLoading(false); }
   };
 
-  return <div className="flex justify-center items-center h-[80vh]"><div className="bg-white p-6 shadow rounded w-80 space-y-3">
+  return <div className="flex min-h-[70vh] items-center justify-center px-3 py-8"><div className="w-full max-w-sm space-y-3 rounded bg-white p-5 shadow sm:p-6">
     <h2 className="font-bold text-xl">Admin Login</h2>
     <input type="email" autoComplete="username" placeholder="Email" className="border p-2 w-full" onChange={(e) => setForm({ ...form, email: e.target.value })} />
     <input type="password" autoComplete="current-password" placeholder="Password" className="border p-2 w-full" onChange={(e) => setForm({ ...form, password: e.target.value })} />
-    <button disabled={loading} onClick={handleLogin} className="bg-yellow-400 w-full py-2 rounded">{loading ? "Signing in..." : "Login"}</button>
+    <button disabled={loading} onClick={handleLogin} className="button-primary w-full py-2 rounded">{loading ? "Signing in..." : "Login"}</button>
   </div></div>;
 };
 

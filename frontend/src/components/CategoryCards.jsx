@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 const categories = [
   {
@@ -12,6 +12,7 @@ const categories = [
   {
     name: "Tshirt",
     img: "https://images.unsplash.com/photo-1618354691373-d851c5c3a990",
+    path: "/tshirts",
   },
   {
     name: "Dresses",
@@ -32,28 +33,27 @@ const categories = [
 ];
 
 const CategoryCards = () => {
-  const nav = useNavigate();
-
   return (
-    <div className="bg-red-800 py-6 min-h-21 overflow-x-auto ">
-      <div className="flex gap-8 px-6 min-w-max justify-center">
-        {categories.map((c, i) => (
-          <div
-            key={i}
-            onClick={() => nav(`/shop?category=${c.name}`)}
-            className="flex flex-col items-center  cursor-pointer group"
+    <div className="min-h-21 overflow-x-auto bg-brand py-4 sm:py-6">
+      <div className="mx-auto flex w-max min-w-full justify-start gap-4 px-4 sm:justify-center sm:gap-6 sm:px-6">
+        {categories.map((c) => (
+          <Link
+            key={c.name}
+            to={c.path ?? `/shop?category=${encodeURIComponent(c.name)}`}
+            className="group flex shrink-0 cursor-pointer flex-col items-center"
           >
             {/* Circle image */}
-            <div className="w-38 h-38 rounded-full overflow-hidden  ">
+            <div className="h-20 w-20 overflow-hidden rounded-full sm:h-24 sm:w-24 md:h-32 md:w-32">
               <img
                 src={c.img}
+                alt=""
                 className="w-full h-full object-cover transition-transform duration-600 group-hover:scale-110"
               />
             </div>
 
             {/* Name */}
-            <p className="text-white mt-2 text-sm">{c.name}</p>
-          </div>
+            <p className="mt-2 text-sm font-medium text-white">{c.name}</p>
+          </Link>
         ))}
       </div>
     </div>

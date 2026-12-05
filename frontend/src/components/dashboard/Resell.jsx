@@ -1,119 +1,70 @@
 import { useEffect, useState } from "react";
 import { api } from "../../utils/api";
 
-const Resell = () => {
-  const [orders, setOrders] = useState([]);
-  const [stats, setStats] = useState({
-    totalOrders: 0,
-    totalEarnings: 0,
-    totalMargin: 0,
-  });
+const Resell = ({ onViewEarnings }) => {
+  const [orders, setOrders] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api
-  .get("/order/mine")
-      .then((res) => {
-        const resellOrders = res.data.filter((o) => o.resell);
-
-        let earnings = 0;
-        let margin = 0;
-
-        resellOrders.forEach((o) => {
-          earnings += o.finalAmount || 0;
-          margin += o.margin || 0;
-        });
-
-        setOrders(resellOrders);
-
-        setStats({
-          totalOrders: resellOrders.length,
-          totalEarnings: earnings,
-          totalMargin: margin,
-        });
+    const controller = new AbortController();
+    api.get("/order/mine", { signal: controller.signal })
+      .then(({ data }) => setOrders(data.filter((order) => order.resell)))
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err.response?.data?.message || "Unable to load resell orders");
       });
+    return () => controller.abort();
   }, []);
 
+  const completed = orders?.filter((order) => order.status === "Delivered" && order.paymentStatus === "Paid") || [];
+  const revenue = completed.reduce((sum, order) => sum + Number(order.finalAmount ?? order.total ?? 0), 0);
+  const commission = completed.reduce((sum, order) => sum + Number(order.margin || 0), 0);
+
   return (
-    <div className="p-4 md:p-6 bg-gray-100 min-h-screen">
-
-      {/* HEADER */}
-      <h1 className="text-2xl font-bold mb-6">
-        💰 Resell Dashboard
-      </h1>
-
-      {/* STATS CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-
-        {/* TOTAL ORDERS */}
-        <div className="bg-white p-4 rounded-xl shadow hover:shadow-xl transition duration-300">
-          <p className="text-gray-500 text-sm">Total Orders</p>
-          <h2 className="text-2xl font-bold">
-            {stats.totalOrders}
-          </h2>
-        </div>
-
-        {/* EARNINGS */}
-        <div className="bg-white p-4 rounded-xl shadow hover:shadow-xl transition duration-300">
-          <p className="text-gray-500 text-sm">Total Revenue</p>
-          <h2 className="text-2xl font-bold text-green-600">
-            ₹{stats.totalEarnings}
-          </h2>
-        </div>
-
-        {/* PROFIT */}
-        <div className="bg-white p-4 rounded-xl shadow hover:shadow-xl transition duration-300">
-          <p className="text-gray-500 text-sm">Your Profit</p>
-          <h2 className="text-2xl font-bold text-pink-600">
-            ₹{stats.totalMargin}
-          </h2>
-        </div>
+    <section className="space-y-6 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Resell Dashboard</h1>
+        <button type="button" onClick={onViewEarnings} className="button-secondary rounded-lg px-4 py-2">
+          Earnings and payouts
+        </button>
       </div>
-
-      {/* ORDERS LIST */}
-      <div className="bg-white p-4 rounded-xl shadow">
-
-        <h2 className="font-semibold mb-4">Resell Orders</h2>
-
-        {orders.length ? (
-          orders.map((o) => (
-            <div
-              key={o._id}
-              className="flex justify-between items-center border-b py-3 hover:bg-gray-50 transition"
-            >
-              <div>
-                <p className="font-medium">
-                  {o.items?.[0]?.title}
-                </p>
-
-                <p className="text-xs text-gray-500">
-                  {new Date(o.createdAt).toDateString()}
-                </p>
-
-                <p className="text-xs text-gray-600">
-                  Brand: {o.brandName || "N/A"}
-                </p>
+      {error && <p role="alert" className="text-danger">{error}</p>}
+      {!orders && !error && <p role="status">Loading resell orders…</p>}
+      {orders && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              ["Total orders", orders.length],
+              ["Delivered and paid sales", `₹${revenue.toFixed(2)}`],
+              ["Earned commission", `₹${commission.toFixed(2)}`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-white p-4 shadow">
+                <p className="text-sm text-muted">{label}</p>
+                <p className="text-2xl font-bold">{value}</p>
               </div>
-
-              <div className="text-right">
-                <p className="text-sm text-gray-500">
-                  Revenue
-                </p>
-                <p className="font-semibold">
-                  ₹{o.finalAmount}
-                </p>
-
-                <p className="text-green-600 text-sm">
-                  Profit ₹{o.margin}
-                </p>
-              </div>
-            </div>
-          ))
-        ) : (
-          <p>No resell orders yet</p>
-        )}
-
-      </div>
-    </div>
+            ))}
+          </div>
+          <div className="rounded-xl bg-white p-4 shadow">
+            <h2 className="mb-4 font-semibold">Resell orders</h2>
+            {!orders.length && <p>No resell orders yet.</p>}
+            {orders.map((order) => (
+              <article key={order._id} className="flex flex-wrap justify-between gap-2 border-b border-line py-3">
+                <div>
+                  <p className="font-medium">
+                    {order.items?.map((item) => `${item.title} × ${item.quantity || 1}`).join(", ") || `Order #${order._id}`}
+                  </p>
+                  <p className="text-xs text-muted">{new Date(order.date).toLocaleDateString()} · {order.brandName || "Resell order"}</p>
+                  <p className="text-xs text-muted">{order.status} · Payment {order.paymentStatus || "Pending"}</p>
+                </div>
+                <div className="text-sm">
+                  <p className="font-semibold">₹{Number(order.finalAmount ?? order.total ?? 0).toFixed(2)}</p>
+                  <p className="text-muted">Margin ₹{Number(order.margin || 0).toFixed(2)}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
   );
 };
 

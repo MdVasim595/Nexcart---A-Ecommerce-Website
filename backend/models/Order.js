@@ -21,6 +21,7 @@ const orderSchema = new mongoose.Schema({
   razorpayOrderId: { type: String, index: true, sparse: true },
 
   razorpayPaymentId: { type: String, index: true, sparse: true },
+  inventoryReserved: { type: Boolean, default: false },
 
   resell: Boolean,
   margin: Number,

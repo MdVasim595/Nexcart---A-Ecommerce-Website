@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema({
   phone: String,
 
   addresses: [],
+  wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
   orders: [],
 
   createdAt: {
@@ -24,6 +25,8 @@ const userSchema = new mongoose.Schema({
   ifsc: String,
   upi: String,
 },
+  walletReserved: { type: Number, default: 0, min: 0 },
+  walletWithdrawn: { type: Number, default: 0, min: 0 },
 });
 
 module.exports = mongoose.model("User", userSchema);

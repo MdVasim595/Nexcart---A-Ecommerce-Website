@@ -62,17 +62,17 @@ const Profile = () => {
 
       {/* EMAIL */}
       <div className="mb-3">
-        <label className="text-sm text-gray-500">Email</label>
+        <label className="text-sm text-muted">Email</label>
         <input
           value={data.email || ""}
           disabled
-          className="w-full border p-2 rounded bg-gray-100"
+          className="w-full border p-2 rounded bg-canvas"
         />
       </div>
 
       {/* NAME */}
       <div className="mb-3">
-        <label className="text-sm text-gray-500">Name</label>
+        <label className="text-sm text-muted">Name</label>
         <input
           name="name"
           value={data.name || ""}
@@ -84,7 +84,7 @@ const Profile = () => {
 
       {/* PHONE */}
       <div className="mb-4">
-        <label className="text-sm text-gray-500">Phone</label>
+        <label className="text-sm text-muted">Phone</label>
         <input
           name="phone"
           value={data.phone || ""}
@@ -97,7 +97,7 @@ const Profile = () => {
       {/* SAVE BUTTON */}
       <button
         onClick={saveProfile}
-        className="w-full bg-pink-600 text-white py-2 rounded-lg font-semibold"
+        className="w-full button-primary py-2 rounded-lg font-semibold"
       >
         {loading ? "Saving..." : "Save Changes"}
       </button>

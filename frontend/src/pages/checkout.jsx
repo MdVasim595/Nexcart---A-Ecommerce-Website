@@ -13,7 +13,7 @@ const Checkout = () => {
   const [loadingAddresses, setLoadingAddresses] = useState(false);
 
   const cart = getData("cart");
-  const total = cart.reduce((a, b) => a + Number(b.price), 0);
+  const total = cart.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
 
   useEffect(() => {
     const loadAddresses = async () => {
@@ -79,7 +79,7 @@ const Checkout = () => {
   };
 
   return (
-    <div className="p-6 grid md:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-4 p-3 sm:gap-5 sm:p-5 md:grid-cols-2 md:gap-6 md:p-6">
 
       {/* LEFT SIDE */}
       <div>
@@ -93,7 +93,7 @@ const Checkout = () => {
               <img src={c.image || c.images?.[0]} className="w-16 h-16" />
               <div>
                 <p>{c.title}</p>
-                <p>₹{c.price}</p>
+                <p>₹{c.price} × {c.quantity || 1}</p>
                 <p>Size: {c.selectedSize || "Free"}</p>
               </div>
             </div>
@@ -105,14 +105,14 @@ const Checkout = () => {
           <h2 className="font-bold mb-2">Delivery Address</h2>
 
           {loadingAddresses ? (
-            <p className="text-gray-500">Loading addresses...</p>
+            <p className="text-muted">Loading addresses...</p>
           ) : addresses.length ? (
             <div className="space-y-2">
               {addresses.map((savedAddress, index) => (
                 <label
                   key={`${savedAddress.phone}-${savedAddress.pincode}-${index}`}
                   className={`flex items-center gap-3 border rounded p-3 cursor-pointer ${
-                    address === savedAddress ? "border-pink-500 bg-pink-50" : "border-gray-200"
+                    address === savedAddress ? "border-brand bg-brand-soft" : "border-line"
                   }`}
                 >
                   <input
@@ -123,10 +123,10 @@ const Checkout = () => {
                   />
                   <div>
                     <p className="font-semibold">{savedAddress.name}</p>
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-muted">
                       Contact: {savedAddress.phone}
                     </p>
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-muted">
                       Pincode: {savedAddress.pincode}
                     </p>
                   </div>
@@ -134,12 +134,12 @@ const Checkout = () => {
               ))}
             </div>
           ) : (
-            <p className="text-gray-500">No address added</p>
+            <p className="text-muted">No address added</p>
           )}
 
           <button
             onClick={() => setShowForm(true)}
-            className="mt-3 border border-pink-500 text-pink-500 px-4 py-2 rounded"
+            className="mt-3 button-secondary px-4 py-2 rounded"
           >
             + Add Address
           </button>
@@ -157,7 +157,7 @@ const Checkout = () => {
 
         <button
           onClick={handleOrder}
-          className="bg-pink-600 text-white w-full py-2 mt-4 rounded"
+          className="button-primary w-full py-2 mt-4 rounded"
         >
           Continue
         </button>

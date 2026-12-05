@@ -13,8 +13,8 @@ const showValue = (value) => {
 };
 
 const DetailRow = ({ label, value }) => (
-  <div className="border-b border-gray-100 py-2">
-    <p className="text-xs uppercase text-gray-500">{label}</p>
+  <div className="border-b border-line py-2">
+    <p className="text-xs uppercase text-muted">{label}</p>
     <p className="font-medium break-words">{showValue(value)}</p>
   </div>
 );
@@ -24,7 +24,12 @@ const Admin = () => {
 
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [orderListError, setOrderListError] = useState("");
   const [users, setUsers] = useState([]);
+  const [payoutRequests, setPayoutRequests] = useState([]);
+  const [payoutLoading, setPayoutLoading] = useState(false);
+  const [payoutError, setPayoutError] = useState("");
+  const [reviewingPayout, setReviewingPayout] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [userDetailLoading, setUserDetailLoading] = useState(false);
   const [userDetailError, setUserDetailError] = useState("");
@@ -39,6 +44,7 @@ const Admin = () => {
   const [form, setForm] = useState({
     title: "",
     price: "",
+    stock: "0",
     category: "",
     image: "",
     description: "",
@@ -49,6 +55,7 @@ const Admin = () => {
   async function fetchOrders() {
     const res = await adminApi.get("/order");
     setOrders(res.data);
+    setOrderListError("");
   }
 
   async function fetchProducts() {
@@ -66,10 +73,13 @@ const Admin = () => {
     setStats(res.data);
   }
 
+  async function fetchPayoutRequests() {
+    const res = await adminApi.get("/user/admin/payout-requests");
+    setPayoutRequests(res.data);
+  }
+
   useEffect(() => {
-    // All state updates happen after these asynchronous requests resolve.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchOrders();
+    fetchOrders().catch(() => setOrderListError("Unable to load orders. Try refreshing."));
     fetchProducts();
     fetchUsers();
     fetchStats();
@@ -108,14 +118,42 @@ const Admin = () => {
   };
 
   const updateStatus = async (id, status) => {
-    await adminApi.put(`/order/${id}`, { status });
-    fetchOrders();
+    try {
+      await adminApi.put(`/order/${id}`, { status });
+      await fetchOrders();
+      await fetchStats();
+    } catch (error) { alert(error.response?.data?.message || "Unable to update order status"); }
   };
 
   const openUsers = () => {
     setTab("users");
     setSelectedUser(null);
     setUserDetailError("");
+  };
+
+  const openPayouts = async () => {
+    setTab("payouts");
+    setPayoutLoading(true);
+    setPayoutError("");
+    try { await fetchPayoutRequests(); }
+    catch { setPayoutError("Unable to load payout requests. Try refreshing."); }
+    finally { setPayoutLoading(false); }
+  };
+
+  const openOrders = async () => {
+    setTab("orders");
+    try { await fetchOrders(); }
+    catch { setOrderListError("Unable to load orders. Try refreshing."); }
+  };
+
+  const reviewPayout = async (id, status) => {
+    setReviewingPayout(id);
+    setPayoutError("");
+    try {
+      await adminApi.put(`/user/admin/payout-requests/${id}`, { status });
+      await fetchPayoutRequests();
+    } catch (error) { setPayoutError(error.response?.data?.message || "Unable to confirm payout status. Refresh before retrying."); }
+    finally { setReviewingPayout(null); }
   };
 
   const formatDate = (value) => {
@@ -125,7 +163,7 @@ const Admin = () => {
 
   const renderObjectDetails = (data, hiddenKeys = []) => {
     if (!data || Object.keys(data).length === 0) {
-      return <p className="text-gray-500">No details saved</p>;
+      return <p className="text-muted">No details saved</p>;
     }
 
     return Object.entries(data)
@@ -144,7 +182,7 @@ const Admin = () => {
       <div className="flex flex-col md:flex-row md:justify-between gap-2 mb-2">
         <div>
           <p className="font-semibold">Order #{order._id}</p>
-          <p className="text-sm text-gray-500">{formatDate(order.date)}</p>
+          <p className="text-sm text-muted">{formatDate(order.date)}</p>
         </div>
         <div className="md:text-right">
           <p><b>Status:</b> {order.status}</p>
@@ -177,7 +215,7 @@ const Admin = () => {
 
     return (
       <div key={`${productId}-${index}`} className="border rounded p-3 flex gap-3">
-        <div className="w-20 h-20 bg-gray-100 rounded flex items-center justify-center shrink-0">
+        <div className="w-20 h-20 bg-canvas rounded flex items-center justify-center shrink-0">
           {image ? (
             <img
               src={image}
@@ -185,23 +223,23 @@ const Admin = () => {
               className="w-full h-full object-contain rounded"
             />
           ) : (
-            <span className="text-xs text-gray-500 text-center px-2">No image</span>
+            <span className="text-xs text-muted text-center px-2">No image</span>
           )}
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="font-semibold break-words">{item.title || "Untitled product"}</p>
-          <p className="text-sm text-gray-600 break-words">
+          <p className="text-sm text-muted break-words">
             <b>Product ID:</b> {productId}
           </p>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted">
             <b>Price:</b> Rs {item.price || 0}
           </p>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted">
             <b>Quantity:</b> {item.quantity || item.qty || 1}
           </p>
           {item.selectedSize && (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-muted">
               <b>Size:</b> {item.selectedSize}
             </p>
           )}
@@ -211,22 +249,23 @@ const Admin = () => {
   };
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-gray-100">
-      <div className="md:hidden bg-black text-white p-4 flex justify-between items-center">
+    <div className="flex flex-col md:flex-row min-h-screen bg-canvas">
+      <div className="md:hidden bg-ink text-white p-4 flex justify-between items-center">
         <h2 className="font-bold">Admin</h2>
         <button onClick={() => setTab("dashboard")}>Home</button>
       </div>
 
-      <div className="w-full md:w-60 bg-black text-white p-4 flex md:flex-col justify-around md:justify-start">
+      <nav className="flex w-full shrink-0 gap-2 overflow-x-auto bg-ink p-3 text-white md:w-60 md:flex-col md:gap-0 md:p-4">
         <h2 className="hidden md:block text-xl font-bold mb-6">Admin Panel</h2>
 
-        <p onClick={() => setTab("dashboard")} className="cursor-pointer mb-3">Dashboard</p>
-        <p onClick={() => setTab("products")} className="cursor-pointer mb-3">Products</p>
-        <p onClick={() => setTab("orders")} className="cursor-pointer mb-3">Orders</p>
-        <p onClick={openUsers} className="cursor-pointer">Users</p>
-      </div>
+        <button onClick={() => setTab("dashboard")} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Dashboard</button>
+        <button onClick={() => setTab("products")} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Products</button>
+        <button onClick={openOrders} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Orders</button>
+        <button onClick={openUsers} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:px-2">Users</button>
+        <button onClick={openPayouts} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:px-2">Payouts</button>
+      </nav>
 
-      <div className="flex-1 p-4 md:p-6 overflow-x-auto">
+      <div className="min-w-0 flex-1 overflow-x-auto p-3 sm:p-4 md:p-6">
         {tab === "dashboard" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-white p-4 shadow rounded">
@@ -258,7 +297,9 @@ const Admin = () => {
             <div className="bg-white p-4 shadow rounded mb-4">
               <input placeholder="Title" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, title: e.target.value })} />
               <input placeholder="Price" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, price: e.target.value })} />
-              <input placeholder="Category" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              <input type="number" min="0" placeholder="Stock quantity" className="border p-2 w-full mb-2" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
+              <input placeholder="Category" list="product-categories" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              <datalist id="product-categories"><option value="Tshirt" /></datalist>
               <input placeholder="Image URL" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, image: e.target.value })} />
               <input placeholder="Description" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, description: e.target.value })} />
               <input placeholder="Sizes (S,M,L)" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, sizes: e.target.value })} />
@@ -268,21 +309,25 @@ const Admin = () => {
                 <label>Featured</label>
               </div>
 
-              <button onClick={addProduct} className="bg-yellow-400 w-full py-2 rounded">
+              <button onClick={addProduct} className="button-primary w-full py-2 rounded">
                 Add Product
               </button>
             </div>
 
             {products.map((p) => (
-              <div key={p._id} className="bg-white p-3 shadow mb-2 flex justify-between items-center">
+              <div key={p._id} className="mb-2 flex flex-col items-start justify-between gap-3 bg-white p-3 shadow sm:flex-row sm:items-center">
                 <div>
                   <p className="font-bold">{p.title}</p>
-                  <p>Rs {p.price}</p>
+                  <p>Rs {p.price} · Stock: {p.stock ?? 0}</p>
+                  <label className="mt-2 block text-sm">Update stock
+                    <input type="number" min="0" value={p.stockDraft ?? p.stock ?? 0} className="ml-2 w-24 border p-1" onChange={(e) => setProducts(products.map((product) => product._id === p._id ? { ...product, stockDraft: e.target.value } : product))} />
+                    <button type="button" onClick={async () => { await adminApi.put(`/product/${p._id}`, { stock: Number(p.stockDraft ?? p.stock ?? 0) }); await fetchProducts(); }} className="ml-2 rounded button-primary px-3 py-1">Save</button>
+                  </label>
                   <p className="text-sm">{p.description}</p>
-                  <p className="text-sm text-gray-500">Sizes: {p.sizes?.join(", ")}</p>
+                  <p className="text-sm text-muted">Sizes: {p.sizes?.join(", ")}</p>
                 </div>
 
-                <button onClick={() => deleteProduct(p._id)} className="bg-red-500 text-white px-3 py-1 rounded">
+                <button onClick={() => deleteProduct(p._id)} className="button-danger px-3 py-1 rounded">
                   Delete
                 </button>
               </div>
@@ -292,18 +337,23 @@ const Admin = () => {
 
         {tab === "orders" && (
           <>
-            <h2 className="font-bold mb-4">Customer Orders</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold">Customer Orders</h2>
+              <button type="button" className="button-secondary rounded px-3 py-1" onClick={openOrders}>Refresh orders</button>
+            </div>
+            {orderListError && <p role="alert" className="mb-3 text-danger">{orderListError}</p>}
 
             {orders.map((o) => (
               <div key={o._id} className="bg-white p-4 shadow mb-3 rounded">
                 <div className="flex flex-col md:flex-row md:justify-between gap-3">
                   <div>
                     <p className="font-semibold">Order #{o._id}</p>
-                    <p><b>User Email:</b> {o.email || "Not available"}</p>
+                    <p><b>User Email:</b> {o.user?.email || "Not available"}</p>
                     <p><b>Customer:</b> {o.address?.name || "Not available"}</p>
                     <p><b>Contact:</b> {o.address?.phone || "Not available"}</p>
-                    <p><b>Items:</b> {o.itemsCount}</p>
+                    <p><b>Items:</b> {o.items?.reduce((count, item) => count + Number(item.quantity || 1), 0) || 0}</p>
                     <p><b>Payment:</b> {o.payment}</p>
+                    {o.resell && <p className="mt-1 text-sm text-brand"><b>Resell order</b> · {o.brandName || "Brand not provided"} · Margin ₹{Number(o.margin || 0).toFixed(2)}</p>}
                   </div>
 
                   <div className="md:text-right">
@@ -311,6 +361,7 @@ const Admin = () => {
                     <p>Total: Rs {o.total}</p>
                     <p>Final: Rs {o.finalAmount}</p>
                     <p>Status: <b>{o.status}</b></p>
+                    <p>Payment status: <b>{o.paymentStatus || "Pending"}</b></p>
                   </div>
                 </div>
 
@@ -320,13 +371,13 @@ const Admin = () => {
                     {o.items?.length ? (
                       o.items.map(renderAdminOrderItem)
                     ) : (
-                      <p className="text-gray-500">No product details saved for this order</p>
+                      <p className="text-muted">No product details saved for this order</p>
                     )}
                   </div>
                 </div>
 
                 {o.address && (
-                  <div className="mt-4 bg-gray-50 p-3 rounded">
+                  <div className="mt-4 bg-canvas p-3 rounded">
                     <p className="font-semibold mb-1">Delivery Address</p>
                     <p>{o.address.name}</p>
                     <p>{o.address.house}, {o.address.area}</p>
@@ -340,12 +391,50 @@ const Admin = () => {
                   className="border p-2 mt-4 rounded"
                 >
                   <option value="Pending">Pending</option>
+                  <option value="Confirmed">Confirmed</option>
                   <option value="Shipped">Shipped</option>
                   <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
                 </select>
               </div>
             ))}
           </>
+        )}
+
+        {tab === "payouts" && (
+          <section>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold">Payout requests</h2>
+              <button type="button" onClick={openPayouts} disabled={payoutLoading || Boolean(reviewingPayout)} className="button-secondary rounded px-3 py-1 disabled:opacity-50">Refresh payouts</button>
+            </div>
+            {payoutError && <p role="alert" className="mb-3 text-danger">{payoutError}</p>}
+            {payoutLoading && <p role="status">Loading payout requests…</p>}
+            {!payoutLoading && !payoutError && !payoutRequests.length && <p>No payout requests.</p>}
+            {!payoutLoading && payoutRequests.map((request) => {
+              const destination = request.destination || request.user?.payout;
+              const hasDestination = Boolean(destination?.upi || (destination?.accountNumber && destination?.ifsc));
+              return <article key={request._id} className="mb-3 rounded bg-white p-4 shadow">
+                <div className="flex flex-wrap justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{request.user?.email || "Deleted user"}</p>
+                    <p>₹{Number(request.amount).toFixed(2)} · {formatDate(request.createdAt)} · {request.status}</p>
+                    {request.status === "Pending" && (
+                      <p className="mt-1 break-all text-sm">
+                        {destination?.upi ? `UPI: ${destination.upi}` : hasDestination
+                          ? `Bank: ${destination.bankName || "—"} · ${destination.accountName || "—"} · A/C ${destination.accountNumber} · ${destination.ifsc}`
+                          : "Payout details unavailable"}
+                      </p>
+                    )}
+                  </div>
+                  {request.status === "Pending" && <div className="flex items-start gap-2">
+                    <button type="button" disabled={!hasDestination || Boolean(reviewingPayout)} onClick={() => reviewPayout(request._id, "Paid")} className="rounded button-primary px-3 py-2 disabled:opacity-50">Mark paid</button>
+                    <button type="button" disabled={Boolean(reviewingPayout)} onClick={() => reviewPayout(request._id, "Rejected")} className="rounded button-danger px-3 py-2 disabled:opacity-50">Reject</button>
+                  </div>}
+                </div>
+                {request.status === "Pending" && <p className="mt-2 text-xs text-muted">Transfer funds manually before marking paid.</p>}
+              </article>;
+            })}
+          </section>
         )}
 
         {tab === "users" && (
@@ -355,7 +444,7 @@ const Admin = () => {
                 <h2 className="font-bold mb-4">All Users</h2>
 
                 {userDetailError && (
-                  <p className="bg-red-100 text-red-700 p-3 rounded mb-3">
+                  <p className="bg-danger-soft text-danger p-3 rounded mb-3">
                     {userDetailError}
                   </p>
                 )}
@@ -364,7 +453,7 @@ const Admin = () => {
                   <button
                     key={u._id}
                     onClick={() => fetchUserDetail(u.email)}
-                    className="bg-white p-4 shadow mb-3 rounded w-full text-left hover:bg-yellow-50 transition"
+                    className="bg-white p-4 shadow mb-3 rounded w-full text-left hover:bg-brand-soft transition"
                   >
                     <div className="flex flex-col md:flex-row md:justify-between gap-2">
                       <div>
@@ -390,7 +479,7 @@ const Admin = () => {
 
             {selectedUser && !userDetailLoading && (
               <div>
-                <button onClick={() => setSelectedUser(null)} className="bg-black text-white px-4 py-2 rounded mb-4">
+                <button onClick={() => setSelectedUser(null)} className="button-secondary px-4 py-2 rounded mb-4">
                   Back to Users
                 </button>
 
@@ -398,7 +487,7 @@ const Admin = () => {
                   <div className="flex flex-col md:flex-row md:justify-between gap-3">
                     <div>
                       <h2 className="text-xl font-bold">{selectedUser.user?.name || "User Detail"}</h2>
-                      <p className="text-gray-600">{selectedUser.user?.email}</p>
+                      <p className="text-muted">{selectedUser.user?.email}</p>
                     </div>
                     <div className="md:text-right">
                       <p><b>Total Orders:</b> {selectedUser.totalOrders}</p>
@@ -420,7 +509,9 @@ const Admin = () => {
 
                   <div className="bg-white p-4 shadow rounded">
                     <h3 className="font-bold mb-3">Bank / Payout Details</h3>
-                    {renderObjectDetails(selectedUser.user?.payout)}
+                    {Object.hasOwn(selectedUser.user ?? {}, "payout")
+                      ? renderObjectDetails(selectedUser.user.payout)
+                      : <p role="alert" className="text-danger">The API did not return payout details. Check that the backend is running the latest version.</p>}
                   </div>
                 </div>
 
@@ -428,7 +519,7 @@ const Admin = () => {
                   <h3 className="font-bold mb-3">Saved Addresses</h3>
                   {selectedUser.user?.addresses?.length
                     ? selectedUser.user.addresses.map(renderAddress)
-                    : <p className="text-gray-500">No saved addresses</p>}
+                    : <p className="text-muted">No saved addresses</p>}
                 </div>
 
                 <div className="bg-white p-4 shadow rounded mb-4">
@@ -451,7 +542,7 @@ const Admin = () => {
                   <h3 className="font-bold mb-3">Orders</h3>
                   {selectedUser.orders?.length
                     ? selectedUser.orders.map(renderOrder)
-                    : <p className="text-gray-500">No orders found</p>}
+                    : <p className="text-muted">No orders found</p>}
                 </div>
               </div>
             )}
