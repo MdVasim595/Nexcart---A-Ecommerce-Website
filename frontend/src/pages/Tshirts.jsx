@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import hero from "../assets/tshirt-collection-hero.png";
 import ProductGrid from "../components/ProductGrid";
 import { api } from "../utils/api";
+import { productCategoryKey } from "../utils/productCategory";
 
 const Tshirts = () => {
   const [products, setProducts] = useState(null);
@@ -11,7 +12,7 @@ const Tshirts = () => {
     const controller = new AbortController();
     api.get("/product", { params: { category: "Tshirt" }, signal: controller.signal })
       .then(({ data }) => {
-        setProducts(data.filter(({ category }) => /^\s*t[\s_-]*sh?irts?\s*$/i.test(category)));
+        setProducts(data.filter(({ category }) => productCategoryKey(category) === "tshirt"));
       })
       .catch(() => {
         if (!controller.signal.aborted) setCatalogUnavailable(true);

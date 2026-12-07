@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { productCategoryKey } from "../utils/productCategory";
 
 const HomeProductSection = ({ title, category, products }) => {
   const nav = useNavigate();
@@ -8,8 +9,9 @@ const HomeProductSection = ({ title, category, products }) => {
   const repeat = useRef(null);
   const [canLoop, setCanLoop] = useState(false);
 
+  const categoryKey = productCategoryKey(category);
   const featured = products
-    .filter((product) => product.featured && (!category || product.category === category))
+    .filter((product) => product.featured && (!categoryKey || productCategoryKey(product.category) === categoryKey))
     .slice(0, 12);
 
   useEffect(() => {
@@ -121,7 +123,7 @@ const HomeProductSection = ({ title, category, products }) => {
         <h2 className="text-lg font-semibold">{title}</h2>
         <button
           type="button"
-          onClick={() => nav(`/shop?category=${category}`)}
+          onClick={() => nav(categoryKey ? `/shop?category=${encodeURIComponent(category)}` : "/shop")}
           className="shrink-0 rounded-full button-primary px-4 py-1 text-sm"
         >
           View All

@@ -1,76 +1,82 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
+import { useSearchParams } from "react-router-dom";
 import ProductGrid from "../components/ProductGrid";
-import { useLocation } from "react-router-dom";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { api } from "../utils/api";
+import { normalizeProductCategory, productCategoryKey } from "../utils/productCategory";
 
 const Shop = () => {
-  const [allProducts, setAllProducts] = useState([]); // 🔥 NEW
-  const [category, setCategory] = useState("All");
+  const [allProducts, setAllProducts] = useState(null);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
+  const [query, setQuery] = useSearchParams();
+  const search = query.get("search") ?? "";
+  const categoryLabel = normalizeProductCategory(query.get("category"));
+  const category = productCategoryKey(categoryLabel);
 
-  const location = useLocation();
-  const query = new URLSearchParams(location.search);
-  const search = query.get("search");
-  const categoryQuery = query.get("category");
-
-  // 🔥 LOAD FROM DB
   useEffect(() => {
-   axios.get(`${API_URL}/product`)
-      .then(res => {
-        setAllProducts(res.data);
+    const controller = new AbortController();
+    api.get("/product", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw new Error("Invalid product catalog response");
+        setAllProducts(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalogUnavailable(true);
       });
+    return () => controller.abort();
   }, []);
 
-  // 🔥 FILTER LOGIC (same as before)
-  const products = useMemo(() => {
-    let data = [...allProducts];
+  const searchMatches = useMemo(() => {
+    const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
+    const catalog = allProducts ?? [];
+    if (!terms.length) return catalog;
 
-    // 🔍 Search
-    if (search) {
-      data = data.filter((p) =>
-        p.title.toLowerCase().includes(search.toLowerCase())
-      );
-    }
+    return catalog.filter((product) => {
+      const categoryKey = productCategoryKey(product.category);
+      const searchableCategory = categoryKey === "tshirt" ? "Tshirt T-shirt" : product.category;
+      const text = [product.title, searchableCategory, product.description].join(" ").toLowerCase();
+      return terms.every((term) => text.includes(term));
+    });
+  }, [allProducts, search]);
 
-    // 📦 Category button
-    if (category !== "All") {
-      data = data.filter((p) => p.category === category);
-    }
+  const categories = new Map([["", "All categories"]]);
+  for (const product of searchMatches) {
+    const key = productCategoryKey(product.category);
+    if (key && !categories.has(key)) categories.set(key, normalizeProductCategory(product.category));
+  }
+  if (category && !categories.has(category)) categories.set(category, categoryLabel);
 
-    // 📦 URL category
-    if (categoryQuery) {
-      data = data.filter((p) => p.category === categoryQuery);
-    }
+  const products = category
+    ? searchMatches.filter((product) => productCategoryKey(product.category) === category)
+    : searchMatches;
 
-    return data;
-
-  }, [search, category, categoryQuery, allProducts]);
-
-  // 🔥 Dynamic categories (DB se)
-  const categories = ["All", ...new Set(allProducts.map((p) => p.category))];
+  const selectCategory = (key, label) => {
+    const next = new URLSearchParams(query);
+    if (key) next.set("category", label);
+    else next.delete("category");
+    if (next.toString() !== query.toString()) setQuery(next);
+  };
 
   return (
     <div className="mx-auto max-w-[29rem] p-3 sm:max-w-[47.75rem] sm:p-5 md:p-6 lg:max-w-[115rem] lg:px-8">
-
-      {/* Category buttons */}
       <div className="mb-4 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:gap-3 sm:overflow-visible">
-        {categories.map((c, i) => (
+        {[...categories].map(([key, label]) => (
           <button
-            key={i}
-            onClick={() => setCategory(c)}
+            type="button"
+            key={key}
+            aria-pressed={category === key}
+            onClick={() => selectCategory(key, label)}
             className={`shrink-0 rounded px-3 py-2 ${
-              category === c ? "bg-brand text-white" : "bg-subtle text-ink hover:bg-brand-soft hover:text-brand"
+              category === key ? "bg-brand text-white" : "bg-subtle text-ink hover:bg-brand-soft hover:text-brand"
             }`}
           >
-            {c}
+            {label}
           </button>
         ))}
       </div>
 
-      {/* Products */}
-      {products.length ? <ProductGrid products={products} /> : <p>No products found</p>}
-
+      {catalogUnavailable && <p role="status">The product catalog is currently unavailable.</p>}
+      {!allProducts && !catalogUnavailable && <p role="status">Loading products…</p>}
+      {allProducts && (products.length ? <ProductGrid products={products} /> : <p>No products found</p>)}
     </div>
   );
 };

@@ -7,6 +7,15 @@ const productSchema = new mongoose.Schema({
   stock: { type: Number, required: true, min: 0, max: 1000000, default: 0 },
   description: { type: String, maxlength: 5000 },
   image: { type: String, maxlength: 2000 },
+  images: {
+    type: [{ type: String, trim: true, minlength: 1, maxlength: 2000 }],
+    default: undefined,
+    validate: {
+      validator: (images) => Array.isArray(images) && images.length <= 7 && images.every(Boolean),
+      message: "A product can have up to 7 additional images",
+    },
+    castNonArrays: false,
+  },
   category: { type: String, trim: true, maxlength: 100, set: normalizeProductCategory },
   sizes: [String],
   featured: {

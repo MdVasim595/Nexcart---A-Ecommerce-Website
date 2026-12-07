@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { adminApi } from "../utils/api";
+import AdminProductForm from "../components/AdminProductForm";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -23,6 +24,12 @@ const Admin = () => {
   const [tab, setTab] = useState("dashboard");
 
   const [products, setProducts] = useState([]);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [productFormVersion, setProductFormVersion] = useState(0);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [productError, setProductError] = useState("");
+  const [productMessage, setProductMessage] = useState("");
+  const productForm = useRef(null);
   const [orders, setOrders] = useState([]);
   const [orderListError, setOrderListError] = useState("");
   const [users, setUsers] = useState([]);
@@ -39,17 +46,6 @@ const Admin = () => {
     totalRevenue: 0,
     pending: 0,
     delivered: 0,
-  });
-
-  const [form, setForm] = useState({
-    title: "",
-    price: "",
-    stock: "0",
-    category: "",
-    image: "",
-    description: "",
-    sizes: "",
-    featured: false,
   });
 
   async function fetchOrders() {
@@ -80,7 +76,7 @@ const Admin = () => {
 
   useEffect(() => {
     fetchOrders().catch(() => setOrderListError("Unable to load orders. Try refreshing."));
-    fetchProducts();
+    fetchProducts().catch(() => setProductError("Unable to load products. Try refreshing."));
     fetchUsers();
     fetchStats();
   }, []);
@@ -100,21 +96,54 @@ const Admin = () => {
     setUserDetailLoading(false);
   };
 
-  const addProduct = async () => {
-    if (!form.title || !form.price) return alert("Fill fields");
+  const editProduct = (product) => {
+    setEditingProduct(product);
+    setProductMessage("");
+    setProductError("");
+    productForm.current?.scrollIntoView({ block: "start" });
+  };
 
-    await adminApi.post("/product/add", {
-      ...form,
-      sizes: form.sizes ? form.sizes.split(",").map((s) => s.trim()) : [],
-    });
+  const onProductSaved = (product, edited) => {
+    setProducts((current) => edited
+      ? current.map((item) => item._id === product._id ? product : item)
+      : [product, ...current]);
+    setEditingProduct(null);
+    setProductFormVersion((version) => version + 1);
+    setProductError("");
+    setProductMessage(edited ? "Product updated." : "Product added.");
+  };
 
-    alert("Product added");
-    fetchProducts();
+  const saveStock = async (product) => {
+    const value = product.stockDraft ?? product.stock ?? 0;
+    const stock = Number(value);
+    setProductMessage("");
+    if (value === "" || !Number.isInteger(stock) || stock < 0 || stock > 1000000) {
+      setProductError("Enter a whole stock quantity from 0 to 1,000,000.");
+      return;
+    }
+    setProductError("");
+    try {
+      const { data } = await adminApi.put(`/product/${product._id}`, { stock });
+      setProducts((current) => current.map((item) => item._id === product._id
+        ? { ...item, stock: data.product.stock }
+        : item));
+      setProductMessage("Stock updated.");
+    } catch (error) {
+      setProductError(error.response?.data?.message || "Unable to update stock.");
+    }
   };
 
   const deleteProduct = async (id) => {
-    await adminApi.delete(`/product/${id}`);
-    fetchProducts();
+    setProductError("");
+    setProductMessage("");
+    try {
+      await adminApi.delete(`/product/${id}`);
+      setProducts((current) => current.filter((item) => item._id !== id));
+      setEditingProduct((current) => current?._id === id ? null : current);
+      setProductMessage("Product deleted.");
+    } catch (error) {
+      setProductError(error.response?.data?.message || "Unable to delete product.");
+    }
   };
 
   const updateStatus = async (id, status) => {
@@ -292,44 +321,41 @@ const Admin = () => {
 
         {tab === "products" && (
           <>
-            <h2 className="font-bold mb-4">Add Product</h2>
-
-            <div className="bg-white p-4 shadow rounded mb-4">
-              <input placeholder="Title" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, title: e.target.value })} />
-              <input placeholder="Price" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, price: e.target.value })} />
-              <input type="number" min="0" placeholder="Stock quantity" className="border p-2 w-full mb-2" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-              <input placeholder="Category" list="product-categories" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, category: e.target.value })} />
-              <datalist id="product-categories"><option value="Tshirt" /></datalist>
-              <input placeholder="Image URL" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, image: e.target.value })} />
-              <input placeholder="Description" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              <input placeholder="Sizes (S,M,L)" className="border p-2 w-full mb-2" onChange={(e) => setForm({ ...form, sizes: e.target.value })} />
-
-              <div className="flex items-center gap-2 mb-2">
-                <input type="checkbox" onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
-                <label>Featured</label>
-              </div>
-
-              <button onClick={addProduct} className="button-primary w-full py-2 rounded">
-                Add Product
-              </button>
+            <div ref={productForm} className="scroll-mt-4">
+              {productError && <p role="alert" className="mb-3 rounded bg-danger-soft p-3 text-sm text-danger">{productError}</p>}
+              {productMessage && <p role="status" className="mb-3 rounded bg-success-soft p-3 text-sm text-success">{productMessage}</p>}
+              <AdminProductForm
+                key={editingProduct?._id ?? productFormVersion}
+                product={editingProduct}
+                onSaved={onProductSaved}
+                onCancel={() => setEditingProduct(null)}
+                onSavingChange={setSavingProduct}
+              />
             </div>
 
             {products.map((p) => (
               <div key={p._id} className="mb-2 flex flex-col items-start justify-between gap-3 bg-white p-3 shadow sm:flex-row sm:items-center">
-                <div>
-                  <p className="font-bold">{p.title}</p>
+                <div className="min-w-0">
+                  <p className="break-words font-bold">{p.title}</p>
                   <p>Rs {p.price} · Stock: {p.stock ?? 0}</p>
-                  <label className="mt-2 block text-sm">Update stock
-                    <input type="number" min="0" value={p.stockDraft ?? p.stock ?? 0} className="ml-2 w-24 border p-1" onChange={(e) => setProducts(products.map((product) => product._id === p._id ? { ...product, stockDraft: e.target.value } : product))} />
-                    <button type="button" onClick={async () => { await adminApi.put(`/product/${p._id}`, { stock: Number(p.stockDraft ?? p.stock ?? 0) }); await fetchProducts(); }} className="ml-2 rounded button-primary px-3 py-1">Save</button>
-                  </label>
-                  <p className="text-sm">{p.description}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    <label>Update stock
+                      <input type="number" min="0" max="1000000" value={p.stockDraft ?? p.stock ?? 0} className="ml-2 w-24 border p-1" onChange={(e) => setProducts((current) => current.map((product) => product._id === p._id ? { ...product, stockDraft: e.target.value } : product))} />
+                    </label>
+                    <button type="button" disabled={savingProduct || editingProduct?._id === p._id} onClick={() => saveStock(p)} className="rounded button-primary px-3 py-1 disabled:opacity-50">Save</button>
+                  </div>
+                  <p className="break-words text-sm">{p.description}</p>
                   <p className="text-sm text-muted">Sizes: {p.sizes?.join(", ")}</p>
                 </div>
 
-                <button onClick={() => deleteProduct(p._id)} className="button-danger px-3 py-1 rounded">
-                  Delete
-                </button>
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" disabled={savingProduct || editingProduct?._id === p._id} onClick={() => editProduct(p)} className="button-secondary rounded px-3 py-1 disabled:opacity-50">
+                    {editingProduct?._id === p._id ? "Editing" : "Edit"}
+                  </button>
+                  <button type="button" disabled={savingProduct} onClick={() => deleteProduct(p._id)} className="button-danger rounded px-3 py-1 disabled:opacity-50">
+                    Delete
+                  </button>
+                </div>
               </div>
             ))}
           </>

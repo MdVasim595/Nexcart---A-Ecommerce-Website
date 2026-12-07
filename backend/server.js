@@ -6,7 +6,9 @@ const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 const { paymentWebhook } = require("./controllers/paymentController");
 
-const requiredEnv = ["MONGO_URI", "JWT_SECRET", "EMAIL_USER", "EMAIL_PASS", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD_HASH"];
+const requiredEnv = ["MONGO_URI", "JWT_SECRET", "EMAIL_USER", "EMAIL_PASS", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD_HASH", "BREVO_API_KEY",
+"SENDER_EMAIL",
+"SENDER_NAME",];
 const placeholder = /^(your_|x+$)|replace[-_]?(?:me|with)|example\.com|saltHex:hashHex|rzp_test_replace_me/i;
 const missing = requiredEnv.filter((name) => !process.env[name] || placeholder.test(process.env[name]));
 if (missing.length) throw new Error(`Missing or placeholder environment variables: ${missing.join(", ")}`);

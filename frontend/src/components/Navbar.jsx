@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { FaBars, FaShoppingCart, FaTimes, FaUserCircle } from "react-icons/fa";
 import { HiMagnifyingGlass } from "react-icons/hi2";
 import { MdLogout, MdOutlineShoppingBag } from "react-icons/md";
@@ -7,17 +7,28 @@ import { getData, logoutUser, useSessionUser } from "../utils/localStorageHelper
 
 const Navbar = () => {
   const nav = useNavigate();
+  const { pathname, search: query } = useLocation();
+  const activeSearch = matchPath("/shop", pathname) ? new URLSearchParams(query).get("search") ?? "" : "";
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const user = useSessionUser();
   const [cartCount] = useState(() => getData("cart").length);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState({ pathname, activeSearch, text: activeSearch });
+  if (search.pathname !== pathname || search.activeSearch !== activeSearch) {
+    setSearch({ pathname, activeSearch, text: activeSearch });
+  }
   const menuButton = useRef(null);
   const profileButton = useRef(null);
 
   const closeMenus = () => {
     setShowMenu(false);
     setShowProfile(false);
+  };
+
+  const handleSearchChange = (event) => {
+    const text = event.target.value;
+    setSearch({ pathname, activeSearch, text });
+    if (activeSearch && !text.trim()) nav("/shop", { replace: true });
   };
 
   const handleEscape = (event) => {
@@ -59,14 +70,17 @@ const Navbar = () => {
           onSubmit={(event) => {
             event.preventDefault();
             closeMenus();
-            nav(`/shop?search=${encodeURIComponent(search)}`);
+            const term = search.text.trim();
+            setSearch({ pathname, activeSearch, text: term });
+            nav(term ? `/shop?search=${encodeURIComponent(term)}` : "/shop");
           }}
         >
           <input
             type="search"
             aria-label="Search products"
             placeholder="Search"
-            onChange={(event) => setSearch(event.target.value)}
+            value={search.text}
+            onChange={handleSearchChange}
             className="min-w-0 flex-1 px-4 py-2 text-ink outline-none"
           />
           <button type="submit" aria-label="Search" className="button-primary px-4">

@@ -4,6 +4,7 @@ import axios from "axios";
 import WishlistButton from "../components/WishlistButton";
 import { setData } from "../utils/localStorageHelper";
 import { addProductToCart, createCartItem } from "../utils/productCart";
+import { getProductImages } from "../utils/productImages";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -11,22 +12,32 @@ const ProductDetail = () => {
   const { id } = useParams();
   const nav = useNavigate();
 
-  const [product, setProduct] = useState(null);
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [result, setResult] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(0);
   const [selectedSize, setSelectedSize] = useState(null);
 
-  // 🔥 FETCH FROM DB
   useEffect(() => {
-    axios.get(`${API_URL}/product`)
-      .then(res => {
-        const found = res.data.find(p => p._id === id);
-        setProduct(found);
-        setSelectedImage(found?.image);
+    const controller = new AbortController();
+    axios.get(`${API_URL}/product/${encodeURIComponent(id)}`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setResult({ id, product: data });
+        setSelectedImage(0);
         setSelectedSize(null);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setResult({ id, error: error.response?.status === 404 ? "Product not found." : "Unable to load this product." });
+        }
       });
+    return () => controller.abort();
   }, [id]);
 
-  if (!product) return <div className="p-6">Loading...</div>;
+  if (result?.id !== id) return <div className="p-6">Loading...</div>;
+  if (result.error) return <div role="alert" className="p-6">{result.error}</div>;
+  const { product } = result;
+  const images = getProductImages(product);
+  const hasGallery = images.length > 1;
 
   // 🔥 ADD TO CART
   const addCart = () => {
@@ -53,12 +64,32 @@ const ProductDetail = () => {
       <div className="grid min-w-0 gap-5 rounded bg-white p-4 shadow sm:p-6 md:grid-cols-2 md:gap-10">
 
         {/* LEFT IMAGE */}
-        <div className="flex min-w-0 justify-center">
-          <img
-            src={selectedImage}
-            alt={product.title}
-            className="max-h-[65vh] w-full max-w-sm object-contain"
-          />
+        <div className={`flex min-w-0 ${hasGallery ? "flex-col items-center gap-3" : "justify-center"}`}>
+          {images.length > 0 ? (
+            <img
+              src={images[selectedImage]}
+              alt={hasGallery ? `${product.title}, image ${selectedImage + 1} of ${images.length}` : product.title}
+              className={`max-h-[65vh] w-full max-w-sm object-contain ${hasGallery ? "aspect-square" : ""}`}
+            />
+          ) : (
+            <p className="flex aspect-square w-full max-w-sm items-center justify-center rounded-lg bg-canvas text-sm text-muted">No product image</p>
+          )}
+          {hasGallery && (
+            <div role="group" aria-label="Product images" className="flex w-full flex-wrap justify-center gap-2.5">
+              {images.map((image, index) => (
+                <button
+                  key={image}
+                  type="button"
+                  aria-label={`Show product image ${index + 1}`}
+                  aria-pressed={selectedImage === index}
+                  onClick={() => setSelectedImage(index)}
+                  className={`aspect-square w-14 overflow-hidden rounded-lg border-2 p-0.5 sm:w-16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selectedImage === index ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-control"}`}
+                >
+                  <img src={image} alt="" className="size-full rounded-sm object-contain" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* RIGHT DETAILS */}
