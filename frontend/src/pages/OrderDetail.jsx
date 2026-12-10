@@ -1,26 +1,31 @@
 import { useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api } from "../utils/api";
+import OrderReturns from "../components/OrderReturns";
 
 const OrderDetail = () => {
   const { id } = useParams();
-  const [order, setOrder] = useState(null);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
-    api.get(`/order/${id}`)
-      .then(res => setOrder(res.data))
-      .catch((err) => setError(err.response?.data?.message || "Unable to load this order"));
+    const controller = new AbortController();
+    api.get(`/order/${id}`, { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setResult({ id, order: data }); })
+      .catch((err) => {
+        if (!controller.signal.aborted) setResult({ id, error: err.response?.data?.message || "Unable to load this order" });
+      });
+    return () => controller.abort();
   }, [id]);
 
-  if (error) return <p role="alert" className="p-4 text-danger">{error}</p>;
-  if (!order) return <p className="p-4">Loading...</p>;
+  if (result?.id !== id) return <p className="p-4">Loading...</p>;
+  if (result.error) return <p role="alert" className="p-4 text-danger">{result.error}</p>;
+  const { order } = result;
 
   return (
-    <div className="p-4">
+    <main className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
 
       {/* TOP */}
-      <div className="bg-white p-4 rounded shadow mb-4">
+      <div className="bg-white p-4 rounded shadow">
         <div className="flex gap-3">
 
           <div className="w-full space-y-3">
@@ -34,15 +39,19 @@ const OrderDetail = () => {
       </div>
 
       {/* STATUS */}
-      <div className="bg-white p-4 rounded shadow mb-4">
+      <div className="bg-white p-4 rounded shadow">
         <p className="font-semibold mb-1">{order.status}</p>
         <p className="text-sm text-muted">
           {new Date(order.date).toDateString()}
         </p>
       </div>
 
+      <OrderReturns key={order._id} order={order} onChange={(updated) => {
+        setResult((current) => current?.id === id ? { id, order: updated } : current);
+      }} />
+
       {/* ADDRESS */}
-      <div className="bg-white p-4 rounded shadow mb-4">
+      <div className="bg-white p-4 rounded shadow">
         <h3 className="font-semibold mb-2">Delivery Address</h3>
         <p>{order.address?.name}</p>
         <p>{order.address?.house}, {order.address?.area}</p>
@@ -57,7 +66,7 @@ const OrderDetail = () => {
         <p className="text-lg font-bold">₹{order.total}</p>
       </div>
 
-    </div>
+    </main>
   );
 };
 

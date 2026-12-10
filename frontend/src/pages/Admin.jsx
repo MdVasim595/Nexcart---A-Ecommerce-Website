@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { adminApi } from "../utils/api";
 import AdminProductForm from "../components/AdminProductForm";
+import AdminReturns from "../components/AdminReturns";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -290,6 +291,7 @@ const Admin = () => {
         <button onClick={() => setTab("dashboard")} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Dashboard</button>
         <button onClick={() => setTab("products")} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Products</button>
         <button onClick={openOrders} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Orders</button>
+        <button onClick={() => setTab("returns")} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:mb-2 md:px-2">Returns</button>
         <button onClick={openUsers} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:px-2">Users</button>
         <button onClick={openPayouts} className="shrink-0 rounded px-3 py-2 text-left hover:bg-white/10 md:px-2">Payouts</button>
       </nav>
@@ -425,6 +427,13 @@ const Admin = () => {
               </div>
             ))}
           </>
+        )}
+
+        {tab === "returns" && (
+          <AdminReturns onOrderUpdated={(order) => {
+            setOrders((current) => current.map((item) => item._id === order._id ? order : item));
+            fetchStats().catch(() => {});
+          }} />
         )}
 
         {tab === "payouts" && (

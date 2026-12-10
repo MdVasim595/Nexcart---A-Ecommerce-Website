@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../utils/api";
+import { canRequestReturn } from "../utils/returns";
 
 const Orders = () => {
   const [orders, setOrders] = useState(null);
@@ -11,6 +13,10 @@ const Orders = () => {
     <p className="mt-2 text-sm text-muted">Deliver to: {order.address?.name}, {order.address?.city}</p>
     <p className="text-sm">Payment: {order.payment} ({order.paymentStatus})</p><p className="font-semibold mt-1">Total: ₹{order.finalAmount}</p>
     <p className="text-xs text-muted">Ordered on: {new Date(order.date).toLocaleDateString()}</p><p className="mt-2 font-semibold">Status: {order.status}</p>
+    {order.returnRequests?.length > 0 && <p className="text-sm text-brand">Latest return · {order.returnRequests.at(-1).status}</p>}
+    <Link to={`/order/${order._id}`} className="button-secondary mt-3 inline-block rounded-md px-3 py-2 text-sm font-medium">
+      {order.returnRequests?.length ? "View order & returns" : canRequestReturn(order) ? "View order & request a return" : "View order"}
+    </Link>
   </div>)}</div>;
 };
 export default Orders;
